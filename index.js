@@ -3,7 +3,7 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 
 app.get('/', (req, res) => {
-    res.send({ message: "DevOps Interview App is Running!" });
+    res.send({ message: "DevOps Interview App is up & Running!" });
 });
 
 app.get('/health', (req, res) => {
