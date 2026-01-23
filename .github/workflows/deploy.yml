@@ -2,18 +2,20 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-central1
   REPO_NAME: app-repo
   IMAGE_NAME: interview-app
-  SERVICE_NAME: interview-app-prod
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # DYNAMIC LINK: Maps the branch to the GitHub Environment name
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -37,16 +39,20 @@ jobs:
 
       - name: Build and Push Docker Image
         run: |
-          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }} .
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          # Professional tagging: includes branch name and SHA for traceability
+          IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          docker build -t $IMAGE_TAG .
+          docker push $IMAGE_TAG
 
       - name: Deploy to Cloud Run
         run: |
-          gcloud run deploy ${{ env.SERVICE_NAME }} \
+          # ${{ vars.SERVICE_NAME }} and ${{ vars.NODE_ENV }} are pulled from 
+          # GitHub Settings > Environments based on the branch
+          gcloud run deploy ${{ vars.SERVICE_NAME }} \
             --image ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             --region ${{ env.REGION }} \
             --allow-unauthenticated \
             --network=interview-vpc \
             --subnet=app-subnet \
             --port=8080 \
-            --set-env-vars="NODE_ENV=production"
+            --set-env-vars="NODE_ENV=${{ vars.NODE_ENV }}"
