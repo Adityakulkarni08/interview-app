@@ -2,20 +2,21 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop ] # Now listens to both branches
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-central1
   REPO_NAME: app-repo
   IMAGE_NAME: interview-app
+  # This line dynamically picks the service name
+  SERVICE_NAME: ${{ github.ref_name == 'main' && 'interview-app-prod' || 'interview-app-dev' }}
+  # This line dynamically picks the environment variable
+  DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || 'development' }}
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # DYNAMIC LINK: Maps the branch to the GitHub Environment name
-    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
-    
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -25,7 +26,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud
-        id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
@@ -39,20 +39,24 @@ jobs:
 
       - name: Build and Push Docker Image
         run: |
-          # Professional tagging: includes branch name and SHA for traceability
-          IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
-          docker build -t $IMAGE_TAG .
-          docker push $IMAGE_TAG
+          docker build -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }} .
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
 
       - name: Deploy to Cloud Run
         run: |
-          # ${{ vars.SERVICE_NAME }} and ${{ vars.NODE_ENV }} are pulled from 
-          # GitHub Settings > Environments based on the branch
-          gcloud run deploy ${{ vars.SERVICE_NAME }} \
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
             --image ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             --region ${{ env.REGION }} \
             --allow-unauthenticated \
             --network=interview-vpc \
             --subnet=app-subnet \
             --port=8080 \
-            --set-env-vars="NODE_ENV=${{ vars.NODE_ENV }}"
+            --set-env-vars="NODE_ENV=${{ env.DEPLOY_ENV }}"
+
+      # Added this to ensure public access is set for NEW services (like when dev is first created)
+      - name: Allow Unauthenticated Access
+        run: |
+          gcloud run services add-iam-policy-binding ${{ env.SERVICE_NAME }} \
+            --region=${{ env.REGION }} \
+            --member="allUsers" \
+            --role="roles/run.invoker"
