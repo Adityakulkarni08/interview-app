@@ -42,3 +42,14 @@ GitHub Repository: https://github.com/Adityakulkarni08/interview-app.git
 URL and Health Check: 
 https://interview-app-prod-165467556081.us-central1.run.app
 https://interview-app-prod-165467556081.us-central1.run.app/health
+
+
+Assumptions & Trade-offs
+I selected Google Cloud Run for this deployment over GKE or Compute Engine for the following reasons:
+Cost-Optimization: Unlike GKE or GCE, which require provisioned resources that run 24/7, Cloud Run offers a "pay-as-you-go" model that is ideal for this specific workload.
+Operational Efficiency: Cloud Run is a managed serverless platform that handles scaling and infrastructure maintenance automatically, allowing the focus to remain on the application logic.
+Built-in Networking: Cloud Run provides native HTTPS Load Balancing and SSL termination.
+
+Assumption: Given the scope of the interview, a single GCP project was used.
+
+Environment Isolation: For this project, Dev and Prod are managed within a single GCP project using naming conventions and VPC subnets. In a full-scale production environment, I would use separate GCP Projects to ensure complete administrative and security checks.
