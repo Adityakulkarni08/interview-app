@@ -29,6 +29,7 @@ Network Isolation: By using a custom VPC instead of the 'Default' network, maint
 Keyless Auth: utilized OIDC (OpenID Connect) to authenticate GitHub Actions, removing the risk associated with static .json credentials.
 Minimal Image: The Dockerfile is optimized to include only the necessary production dependencies, reducing potential CVE exposure.
 The application is configured for SSL termination at the Global Load Balancer level. While the internal container listens on standard HTTP (port 8080), all public-facing traffic is served over HTTPS to ensure encryption in transit.
+I included the IAM binding in the pipeline to ensure the deployment is fully automated and reproducible. If we decided to spin up a third environment (like staging or feature-x), the pipeline would handle the networking and the public access automatically without requiring manual intervention in the GCP Console.
 
 Tech Stack
 Language: Node.js 
